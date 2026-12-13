@@ -46,8 +46,8 @@ export default function StudentSidebar({
             {/* Left bottom side: Profile of assigned teacher */}
             <TeacherProfilePill
                 mentorName={mentor?.name || mentor}
-                mentorRole={mentor?.role || "Assigned Faculty Mentor · CSE"}
-                mentorOffice={mentor?.office || "Room 2B"}
+                mentorRole={mentor?.role || "Assigned Faculty Mentor"}
+                mentorOffice={mentor?.office || "Campus Office"}
                 onBookClick={onBookClick}
             />
         </aside>

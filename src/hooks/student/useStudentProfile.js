@@ -40,34 +40,53 @@ export default function useStudentProfile() {
     const [profileSaveMsg, setProfileSaveMsg] = useState("");
     const [error, setError] = useState("");
 
-    const handleSaveProfile = async (event) => {
-        event.preventDefault();
+    const saveProfile = async (updates) => {
         setProfileSaveMsg("");
         setError("");
 
         const token = localStorage.getItem("campuscare_token");
         if (!token) {
-            setError("Your session has expired. Please sign in again.");
-            return;
+            throw new Error("Your session has expired. Please sign in again.");
         }
 
+        const response = await fetch("/api/auth/profile", {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(updates),
+        });
+        const result = await readResponse(response);
+        const mergedProfile = { ...profile, ...result.user };
+        setProfile(mergedProfile);
+        setProfileEdit(mergedProfile);
+
         try {
-            const response = await fetch("/api/student/profile", {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({
-                    phone: profileEdit.phone,
-                    emergencyContact: profileEdit.emergencyContact,
-                    preferredMode: profileEdit.preferredMode,
-                    bio: profileEdit.bio,
-                }),
+            const storedUser = JSON.parse(
+                localStorage.getItem("campuscare_user") || "{}"
+            );
+            localStorage.setItem(
+                "campuscare_user",
+                JSON.stringify({ ...storedUser, ...result.user })
+            );
+        } catch {
+            // ignore localStorage parse error
+        }
+
+        setProfileSaveMsg("Profile updated successfully.");
+        return result;
+    };
+
+    const handleSaveProfile = async (event) => {
+        event.preventDefault();
+        try {
+            await saveProfile({
+                phone: profileEdit.phone,
+                emergencyContact: profileEdit.emergencyContact,
+                preferredMode: profileEdit.preferredMode,
+                bio: profileEdit.bio,
             });
-            await readResponse(response);
-            setProfile((current) => ({ ...current, ...profileEdit }));
-            setProfileSaveMsg("Profile details updated successfully.");
         } catch (requestError) {
             setError(
                 requestError instanceof Error
@@ -85,6 +104,7 @@ export default function useStudentProfile() {
         profileSaveMsg,
         setProfileSaveMsg,
         error,
+        saveProfile,
         handleSaveProfile,
     };
 }

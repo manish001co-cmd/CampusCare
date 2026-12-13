@@ -4,7 +4,20 @@ import { Notification } from "../models/Notification.js";
 import { Task } from "../models/Task.js";
 import { User } from "../models/User.js";
 
+const DEMO_USER_FILTER = { $or: [{ isDemo: true }, { username: /^demo-/ }] };
+const REAL_USER_FILTER = { isDemo: { $ne: true }, username: { $not: /^demo-/ } };
+
+function isDemoAccount(user) {
+  return Boolean(user?.isDemo || user?.username?.startsWith("demo-"));
+}
+
 function isAssignedStudent(student, teacher) {
+  if (isDemoAccount(teacher)) {
+    return isDemoAccount(student);
+  }
+  if (isDemoAccount(student)) {
+    return false;
+  }
   const mentorId = student.mentorId?.toString();
   return (
     mentorId === teacher._id.toString() ||
@@ -13,8 +26,15 @@ function isAssignedStudent(student, teacher) {
 }
 
 function getAssignedStudentsQuery(teacher) {
+  if (isDemoAccount(teacher)) {
+    return {
+      role: "student",
+      ...DEMO_USER_FILTER,
+    };
+  }
   return {
     role: "student",
+    ...REAL_USER_FILTER,
     ...(teacher.department ? { department: teacher.department } : {}),
     $or: [
       { mentorId: teacher._id },
@@ -291,10 +311,12 @@ export async function createTask(req, res) {
       });
     }
 
+    const isDemo = isDemoAccount(req.user);
     const student = await User.findOne({
       _id: studentId,
       role: "student",
-      ...(req.user.department ? { department: req.user.department } : {}),
+      ...(isDemo ? DEMO_USER_FILTER : REAL_USER_FILTER),
+      ...(!isDemo && req.user.department ? { department: req.user.department } : {}),
     });
     if (!student || !isAssignedStudent(student, req.user)) {
       return res.status(404).json({

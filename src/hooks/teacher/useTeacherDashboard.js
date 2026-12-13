@@ -148,6 +148,39 @@ export default function useTeacherDashboard() {
         setAssignTarget(null);
     };
 
+    const updateProfile = async (updates) => {
+        const response = await fetch("/api/auth/profile", {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${getToken()}`,
+            },
+            body: JSON.stringify(updates),
+        });
+        const result = await readResponse(response);
+        const identityChanged =
+            updates.fullName !== teacher?.fullName ||
+            updates.department !== teacher?.department;
+
+        setTeacher((current) => ({ ...current, ...result.user }));
+        try {
+            const storedUser = JSON.parse(
+                localStorage.getItem("campuscare_user") || "{}"
+            );
+            localStorage.setItem(
+                "campuscare_user",
+                JSON.stringify({ ...storedUser, ...result.user })
+            );
+        } catch {
+            // ignore localStorage parse error
+        }
+
+        if (identityChanged) {
+            await refresh();
+        }
+        return result;
+    };
+
     return {
         teacher,
         stats,
@@ -166,5 +199,6 @@ export default function useTeacherDashboard() {
         handleOpenAssign,
         closeAssign,
         setIsAssignOpen,
+        updateProfile,
     };
 }

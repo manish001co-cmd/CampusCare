@@ -22,6 +22,7 @@ export default function TeacherDashboardSections({
     assignTarget,
     onAssign,
     onOpenAssign,
+    onUpdateProfile,
 }) {
     return (
         <>
@@ -63,7 +64,10 @@ export default function TeacherDashboardSections({
                 />
             )}
             {activeTab === "My Profile" && (
-                <TeacherProfileView teacher={teacher} />
+                <TeacherProfileView
+                    teacher={teacher}
+                    onUpdateProfile={onUpdateProfile}
+                />
             )}
             <AssignTaskModal
                 isOpen={isAssignOpen}

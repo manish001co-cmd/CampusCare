@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
     AlertTriangle,
     ArrowRight,
@@ -10,17 +11,25 @@ import {
     ChevronDown,
     CircleAlert,
     GraduationCap,
-    LogOut,
     RefreshCw,
     Search,
     ShieldCheck,
     Users,
+    UserRound,
 } from "lucide-react";
 import Avatar from "../components/atoms/Avatar";
 import UserProfileMenu from "../components/organisms/shared/UserProfileMenu";
+import departmentOptions from "../constants/departments";
 import useHodDashboard from "../hooks/useHodDashboard";
 
-const sections = ["Overview", "Students", "Faculty", "Counselling"];
+const sections = ["Overview", "Students", "Faculty", "Counselling", "Profile"];
+const sectionSlugs = {
+    Overview: "overview",
+    Students: "students",
+    Faculty: "faculty",
+    Counselling: "counselling",
+    Profile: "profile",
+};
 
 function getStoredUser() {
     try {
@@ -117,14 +126,45 @@ export default function HodDashboard() {
 
 function HodDashboardContent({ user }) {
     const navigate = useNavigate();
-    const { dashboard, isLoading, error, refresh, assignMentor } =
-        useHodDashboard();
-    const [activeSection, setActiveSection] = useState("Overview");
+    const location = useLocation();
+    const section = location.pathname.split("/").filter(Boolean)[2];
+    const activeSection =
+        Object.entries(sectionSlugs).find(([, slug]) => slug === section)?.[0] ||
+        "Overview";
+    const {
+        dashboard,
+        isLoading,
+        error,
+        refresh,
+        assignMentor,
+        assignMentorBulk,
+        updateProfile,
+    } = useHodDashboard();
     const [search, setSearch] = useState("");
     const [selectedMentors, setSelectedMentors] = useState({});
     const [savingStudent, setSavingStudent] = useState("");
+    const [isSelectMode, setIsSelectMode] = useState(false);
+    const [selectedStudentIds, setSelectedStudentIds] = useState([]);
+    const [bulkMentorId, setBulkMentorId] = useState("");
+    const [fromSerial, setFromSerial] = useState("");
+    const [toSerial, setToSerial] = useState("");
+    const [isBulkAssigning, setIsBulkAssigning] = useState(false);
     const [actionMessage, setActionMessage] = useState("");
     const [actionError, setActionError] = useState("");
+    const [profileDraft, setProfileDraft] = useState(null);
+    const [isProfileEditorOpen, setIsProfileEditorOpen] = useState(false);
+    const [isSavingProfile, setIsSavingProfile] = useState(false);
+    const [profileError, setProfileError] = useState("");
+
+    const profile = dashboard?.profile;
+
+    useEffect(() => {
+        if (!section) {
+            navigate("/dashboard/hod/overview", { replace: true });
+        } else if (!Object.values(sectionSlugs).includes(section)) {
+            navigate("/dashboard/hod/overview", { replace: true });
+        }
+    }, [location.pathname, navigate, section]);
 
     const filteredStudents = useMemo(() => {
         const students = dashboard?.students || [];
@@ -178,10 +218,38 @@ function HodDashboardContent({ user }) {
     };
 
     const selectSection = (section) => {
-        setActiveSection(section);
+        navigate(`/dashboard/hod/${sectionSlugs[section]}`);
         setSearch("");
         setActionMessage("");
         setActionError("");
+        setIsSelectMode(false);
+        setSelectedStudentIds([]);
+        setBulkMentorId("");
+        setFromSerial("");
+        setToSerial("");
+    };
+
+    const saveProfile = async (event) => {
+        event.preventDefault();
+        setIsSavingProfile(true);
+        setProfileError("");
+        try {
+            const departmentChanged =
+                profileDraft.department !== profile?.department;
+            await updateProfile(profileDraft);
+            if (departmentChanged) await refresh();
+            setIsProfileEditorOpen(false);
+            setProfileDraft(null);
+            setActionMessage("Profile updated successfully.");
+        } catch (requestError) {
+            setProfileError(
+                requestError instanceof Error
+                    ? requestError.message
+                    : "Unable to update your profile."
+            );
+        } finally {
+            setIsSavingProfile(false);
+        }
     };
 
     const handleAssignMentor = async (student) => {
@@ -205,9 +273,105 @@ function HodDashboardContent({ user }) {
         }
     };
 
-    const summary = dashboard?.summary;
-    const profile = dashboard?.profile;
+    const toggleSelectMode = () => {
+        setIsSelectMode((current) => {
+            const next = !current;
+            if (!next) {
+                setSelectedStudentIds([]);
+                setBulkMentorId("");
+                setFromSerial("");
+                setToSerial("");
+            }
+            return next;
+        });
+    };
 
+    const handleToggleStudent = (studentId) => {
+        setSelectedStudentIds((current) =>
+            current.includes(studentId)
+                ? current.filter((id) => id !== studentId)
+                : [...current, studentId]
+        );
+    };
+
+    const handleToggleAllVisible = () => {
+        const visibleIds = filteredStudents.map((student) => student.id);
+        const allSelected =
+            visibleIds.length > 0 &&
+            visibleIds.every((id) => selectedStudentIds.includes(id));
+
+        if (allSelected) {
+            setSelectedStudentIds((current) =>
+                current.filter((id) => !visibleIds.includes(id))
+            );
+        } else {
+            setSelectedStudentIds((current) =>
+                Array.from(new Set([...current, ...visibleIds]))
+            );
+        }
+    };
+
+    const applySerialRange = (nextFrom, nextTo) => {
+        const start = Number.parseInt(nextFrom, 10);
+        const end = Number.parseInt(nextTo, 10);
+        if (
+            Number.isInteger(start) &&
+            Number.isInteger(end) &&
+            start >= 1 &&
+            end >= start
+        ) {
+            const rangeIds = filteredStudents
+                .slice(start - 1, end)
+                .map((student) => student.id);
+            setSelectedStudentIds(rangeIds);
+        } else if (!nextFrom && !nextTo) {
+            setSelectedStudentIds([]);
+        }
+    };
+
+    const handleFromChange = (value) => {
+        setFromSerial(value);
+        applySerialRange(value, toSerial);
+    };
+
+    const handleToChange = (value) => {
+        setToSerial(value);
+        applySerialRange(fromSerial, value);
+    };
+
+    const handleBulkAssign = async () => {
+        const visibleSelectedIds = filteredStudents
+            .filter((student) => selectedStudentIds.includes(student.id))
+            .map((student) => student.id);
+
+        if (!visibleSelectedIds.length || !bulkMentorId) return;
+
+        setIsBulkAssigning(true);
+        setActionMessage("");
+        setActionError("");
+        try {
+            const result = await assignMentorBulk(visibleSelectedIds, bulkMentorId);
+            setActionMessage(
+                result?.message ||
+                    `Mentor updated for ${visibleSelectedIds.length} student(s).`
+            );
+            setIsSelectMode(false);
+            setSelectedStudentIds([]);
+            setBulkMentorId("");
+            setFromSerial("");
+            setToSerial("");
+        } catch (requestError) {
+            setActionError(
+                requestError instanceof Error
+                    ? requestError.message
+                    : "Unable to assign this mentor."
+            );
+        } finally {
+            setIsBulkAssigning(false);
+        }
+    };
+
+    const summary = dashboard?.summary;
     if (isLoading && !dashboard) {
         return (
             <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -264,7 +428,7 @@ function HodDashboardContent({ user }) {
                 </p>
                 <nav className="space-y-1">
                     {sections.map((section, index) => {
-                        const icons = [BarChart3, GraduationCap, Users, CalendarDays];
+                        const icons = [BarChart3, GraduationCap, Users, CalendarDays, UserRound];
                         const Icon = icons[index];
                         return (
                             <button
@@ -316,6 +480,8 @@ function HodDashboardContent({ user }) {
                                 user={profile || user}
                                 onLogout={logout}
                                 accent="indigo"
+                                hideProfileSettings
+                                showAccountDetails
                             />
                         </div>
                     </div>
@@ -454,6 +620,104 @@ function HodDashboardContent({ user }) {
                             >
                                 <SearchBox value={search} onChange={setSearch} placeholder="Search students" />
                             </PageHeading>
+                            <div className="mb-4 flex flex-wrap items-center gap-2.5">
+                                <button
+                                    type="button"
+                                    onClick={toggleSelectMode}
+                                    aria-pressed={isSelectMode}
+                                    className={`rounded-xl border px-4 py-2 text-xs font-semibold shadow-sm transition ${
+                                        isSelectMode
+                                            ? "border-indigo-700 bg-indigo-700 text-white hover:bg-indigo-800"
+                                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                    }`}
+                                >
+                                    Select
+                                </button>
+
+                                <div
+                                    className={
+                                        isSelectMode
+                                            ? "flex flex-wrap items-center gap-2.5"
+                                            : "hidden"
+                                    }
+                                >
+                                    <div className="relative min-w-44">
+                                        <select
+                                            aria-label="Bulk faculty mentor"
+                                            value={bulkMentorId}
+                                            onChange={(event) =>
+                                                setBulkMentorId(event.target.value)
+                                            }
+                                            className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-8 text-xs font-medium text-slate-700 shadow-sm outline-none focus:border-indigo-500"
+                                        >
+                                            <option value="">Faculty Mentor</option>
+                                            {(dashboard?.faculty || []).map((member) => (
+                                                <option key={member.id} value={member.id}>
+                                                    {member.fullName}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <ChevronDown
+                                            size={14}
+                                            className="pointer-events-none absolute right-2.5 top-2.5 text-slate-400"
+                                        />
+                                    </div>
+
+                                    <span className="pointer-events-none select-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-600">
+                                        {selectedStudentIds.length > 0
+                                            ? `Select students (${
+                                                  filteredStudents.filter((student) =>
+                                                      selectedStudentIds.includes(
+                                                          student.id
+                                                      )
+                                                  ).length
+                                              })`
+                                            : "Select students"}
+                                    </span>
+
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={Math.max(filteredStudents.length, 1)}
+                                        value={fromSerial}
+                                        onChange={(event) =>
+                                            handleFromChange(event.target.value)
+                                        }
+                                        placeholder="From"
+                                        aria-label="From serial number"
+                                        className="w-20 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm outline-none focus:border-indigo-500"
+                                    />
+
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={Math.max(filteredStudents.length, 1)}
+                                        value={toSerial}
+                                        onChange={(event) =>
+                                            handleToChange(event.target.value)
+                                        }
+                                        placeholder="To"
+                                        aria-label="To serial number"
+                                        className="w-20 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 shadow-sm outline-none focus:border-indigo-500"
+                                    />
+
+                                    <button
+                                        type="button"
+                                        disabled={
+                                            !bulkMentorId ||
+                                            !filteredStudents.some((student) =>
+                                                selectedStudentIds.includes(student.id)
+                                            ) ||
+                                            isBulkAssigning
+                                        }
+                                        onClick={handleBulkAssign}
+                                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                                    >
+                                        <Check size={14} />
+                                        {isBulkAssigning ? "Assigning…" : "Assign"}
+                                    </button>
+                                </div>
+                            </div>
                             <StudentTable
                                 students={filteredStudents}
                                 faculty={dashboard?.faculty || []}
@@ -463,6 +727,10 @@ function HodDashboardContent({ user }) {
                                 }
                                 onAssign={handleAssignMentor}
                                 savingStudent={savingStudent}
+                                isSelectMode={isSelectMode}
+                                selectedStudentIds={selectedStudentIds}
+                                onToggleStudent={handleToggleStudent}
+                                onToggleAll={handleToggleAllVisible}
                             />
                         </>
                     )}
@@ -524,9 +792,204 @@ function HodDashboardContent({ user }) {
                             <AppointmentTable appointments={filteredAppointments} />
                         </>
                     )}
+
+                    {activeSection === "Profile" && (
+                        <>
+                            <PageHeading
+                                eyebrow="Account"
+                                title="Profile"
+                                description="Your HOD account information."
+                            />
+                            <section className="max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                                <div className="flex items-center gap-4 border-b border-slate-100 pb-5">
+                                    <Avatar
+                                        name={profile?.fullName || user.fullName}
+                                        size="lg"
+                                        variant="purple"
+                                    />
+                                    <div className="min-w-0">
+                                        <h2 className="truncate text-lg font-bold text-slate-900">
+                                            {profile?.fullName || user.fullName}
+                                        </h2>
+                                        <p className="text-sm text-slate-500">Head of Department</p>
+                                    </div>
+                                </div>
+                                <dl className="grid gap-4 pt-5 sm:grid-cols-2">
+                                    {[
+                                        ["Username", profile?.username || user.username],
+                                        ["Full name", profile?.fullName || user.fullName],
+                                        ["Email ID", profile?.email || user.email],
+                                        ["Mobile number", profile?.phone],
+                                        ["Department", profile?.department],
+                                        ["Room number", profile?.office],
+                                    ].map(([label, value]) => (
+                                        <div key={label} className="min-w-0">
+                                            <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+                                            <dd className="mt-1 truncate text-sm font-medium text-slate-800">
+                                                {value || "—"}
+                                            </dd>
+                                        </div>
+                                    ))}
+                                </dl>
+                                <div className="mt-5 flex justify-end">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setProfileDraft({
+                                                fullName: profile?.fullName || user.fullName || "",
+                                                email: profile?.email || user.email || "",
+                                                phone: profile?.phone || "",
+                                                department: profile?.department || "",
+                                                office: profile?.office || "",
+                                            });
+                                            setProfileError("");
+                                            setActionMessage("");
+                                            setIsProfileEditorOpen(true);
+                                        }}
+                                        className="rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800"
+                                    >
+                                        Update
+                                    </button>
+                                </div>
+                            </section>
+                            {isProfileEditorOpen && (
+                                <HodProfileEditor
+                                    profile={profileDraft}
+                                    onChange={(event) => {
+                                        const { name, value } = event.target;
+                                        setProfileDraft((current) => ({
+                                            ...current,
+                                            [name]: value,
+                                        }));
+                                    }}
+                                    onSubmit={saveProfile}
+                                    onCancel={() => {
+                                        setIsProfileEditorOpen(false);
+                                        setProfileDraft(null);
+                                        setProfileError("");
+                                    }}
+                                    isSaving={isSavingProfile}
+                                    error={profileError}
+                                />
+                            )}
+                        </>
+                    )}
                 </main>
             </div>
         </div>
+    );
+}
+
+function HodProfileEditor({
+    profile,
+    onChange,
+    onSubmit,
+    onCancel,
+    isSaving,
+    error,
+}) {
+    return createPortal(
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+            <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="hod-profile-editor-title"
+                className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            >
+                <h2
+                    id="hod-profile-editor-title"
+                    className="mb-5 text-lg font-bold text-slate-900"
+                >
+                    Update HOD profile
+                </h2>
+                <form onSubmit={onSubmit} className="space-y-4">
+                    <label className="block text-xs font-semibold text-slate-600">
+                        Full name
+                        <input
+                            name="fullName"
+                            value={profile.fullName}
+                            onChange={onChange}
+                            required
+                            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-500"
+                        />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-600">
+                        Email ID
+                        <input
+                            name="email"
+                            type="email"
+                            value={profile.email}
+                            onChange={onChange}
+                            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-500"
+                        />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-600">
+                        Mobile number
+                        <input
+                            name="phone"
+                            type="tel"
+                            value={profile.phone}
+                            onChange={onChange}
+                            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-500"
+                        />
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-600">
+                        Department
+                        <select
+                            name="department"
+                            value={profile.department}
+                            onChange={onChange}
+                            required
+                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-500"
+                        >
+                            {!departmentOptions.includes(profile.department) &&
+                                profile.department && (
+                                    <option value={profile.department}>
+                                        {profile.department}
+                                    </option>
+                                )}
+                            {departmentOptions.map((department) => (
+                                <option key={department} value={department}>
+                                    {department}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="block text-xs font-semibold text-slate-600">
+                        Room number
+                        <input
+                            name="office"
+                            value={profile.office}
+                            onChange={onChange}
+                            className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-normal text-slate-800 outline-none focus:border-indigo-500"
+                        />
+                    </label>
+                    {error && (
+                        <p role="alert" className="text-sm font-medium text-rose-700">
+                            {error}
+                        </p>
+                    )}
+                    <div className="flex justify-end gap-2 pt-2">
+                        <button
+                            type="button"
+                            onClick={onCancel}
+                            disabled={isSaving}
+                            className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={isSaving}
+                            className="rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-wait disabled:opacity-60"
+                        >
+                            {isSaving ? "Saving…" : "Save"}
+                        </button>
+                    </div>
+                </form>
+            </section>
+        </div>,
+        document.body
     );
 }
 
@@ -551,8 +1014,16 @@ function StudentTable({
     onSelectMentor,
     onAssign,
     savingStudent,
+    isSelectMode = false,
+    selectedStudentIds = [],
+    onToggleStudent,
+    onToggleAll,
 }) {
     if (!students.length) return <EmptyState>No students match this search.</EmptyState>;
+
+    const allVisibleSelected =
+        students.length > 0 &&
+        students.every((student) => selectedStudentIds.includes(student.id));
 
     return (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -560,6 +1031,20 @@ function StudentTable({
                 <table className="w-full min-w-255 text-left text-sm">
                     <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
+                            {isSelectMode && (
+                                <th className="w-20 px-4 py-3 font-semibold">
+                                    <label className="inline-flex cursor-pointer items-center gap-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={allVisibleSelected}
+                                            onChange={onToggleAll}
+                                            aria-label="Select all visible students"
+                                            className="h-4 w-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-500"
+                                        />
+                                        <span>#</span>
+                                    </label>
+                                </th>
+                            )}
                             <th className="px-5 py-3 font-semibold">Student</th>
                             <th className="px-5 py-3 font-semibold">Attendance</th>
                             <th className="px-5 py-3 font-semibold">GPA</th>
@@ -569,12 +1054,30 @@ function StudentTable({
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                        {students.map((student) => {
+                        {students.map((student, index) => {
                             const selectedMentor = selectedMentors[student.id] || "";
                             const currentFaculty = faculty.find((member) => member.fullName === student.mentor);
                             const value = selectedMentor || currentFaculty?.id || "";
+                            const isChecked = selectedStudentIds.includes(student.id);
                             return (
-                                <tr key={student.id} className="align-middle">
+                                <tr
+                                    key={student.id}
+                                    className={`align-middle ${isSelectMode && isChecked ? "bg-indigo-50/40" : ""}`}
+                                >
+                                    {isSelectMode && (
+                                        <td className="px-4 py-4">
+                                            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-500">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isChecked}
+                                                    onChange={() => onToggleStudent(student.id)}
+                                                    aria-label={`Select ${student.fullName}`}
+                                                    className="h-4 w-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-500"
+                                                />
+                                                <span>{index + 1}</span>
+                                            </label>
+                                        </td>
+                                    )}
                                     <td className="px-5 py-4">
                                         <p className="font-semibold text-slate-800">{student.fullName}</p>
                                         <p className="mt-0.5 text-xs text-slate-500">{student.identifier || student.username}</p>

@@ -113,5 +113,82 @@ export default function useHodDashboard() {
         });
     };
 
-    return { dashboard, isLoading, error, refresh, assignMentor };
+    const assignMentorBulk = async (studentIds, facultyId) => {
+        const token = localStorage.getItem("campuscare_token");
+        if (!token) {
+            throw new Error("Your session has expired. Please sign in again.");
+        }
+
+        const response = await fetch("/api/hod/students/mentor", {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ studentIds, facultyId }),
+        });
+        const result = await readResponse(response);
+        const updatedSet = new Set(result.studentIds || studentIds);
+
+        setDashboard((current) => {
+            if (!current) return current;
+            const updateMentor = (student) =>
+                updatedSet.has(student.id)
+                    ? { ...student, mentor: result.mentor }
+                    : student;
+            return {
+                ...current,
+                students: current.students.map(updateMentor),
+                studentsAtRisk: current.studentsAtRisk.map(updateMentor),
+            };
+        });
+        return result;
+    };
+
+    const updateProfile = async (updates) => {
+        const token = localStorage.getItem("campuscare_token");
+        if (!token) {
+            throw new Error("Your session has expired. Please sign in again.");
+        }
+
+        const response = await fetch("/api/hod/profile", {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(updates),
+        });
+        const result = await readResponse(response);
+        for (const field of ["phone", "office"]) {
+            if (
+                Object.hasOwn(updates, field) &&
+                result.profile[field] !== updates[field].trim()
+            ) {
+                throw new Error(`The ${field} value was not saved. Please try again.`);
+            }
+        }
+
+        setDashboard((current) =>
+            current
+                ? { ...current, profile: { ...current.profile, ...result.profile } }
+                : current
+        );
+        const storedUser = JSON.parse(localStorage.getItem("campuscare_user") || "{}");
+        localStorage.setItem(
+            "campuscare_user",
+            JSON.stringify({ ...storedUser, ...result.profile })
+        );
+        return result;
+    };
+
+    return {
+        dashboard,
+        isLoading,
+        error,
+        refresh,
+        assignMentor,
+        assignMentorBulk,
+        updateProfile,
+    };
 }

@@ -12,7 +12,7 @@ export default function RoleSelector({
                     Select your role
                 </label>
                 <span className="text-[11px] text-slate-400">
-                    Quick click below to fill demo
+                    Choose your portal
                 </span>
             </div>
 

@@ -1,17 +1,39 @@
-import TeacherProfileHeader from "./TeacherProfileHeader";
-import TeacherIdentityCard from "./TeacherIdentityCard";
-import TeacherProfileDetails from "./TeacherProfileDetails";
-import TeacherProfileBio from "./TeacherProfileBio";
+import RoleProfileSection from "../../shared/RoleProfileSection";
 
-export default function TeacherProfileView({ teacher }) {
+export default function TeacherProfileView({ teacher, onUpdateProfile }) {
+    const displayFields = [
+        { label: "Username", value: teacher?.username },
+        { label: "Full name", value: teacher?.fullName },
+        { label: "Email ID", value: teacher?.email },
+        { label: "Mobile number", value: teacher?.phone },
+        { label: "Department", value: teacher?.department },
+        { label: "Room number", value: teacher?.office },
+        { label: "Designation", value: teacher?.designation },
+        { label: "Specialization", value: teacher?.specialization },
+    ];
+
+    const editableFields = [
+        { name: "fullName", label: "Full name", required: true },
+        { name: "email", label: "Email ID", type: "email" },
+        { name: "phone", label: "Mobile number", type: "tel" },
+        { name: "department", label: "Department", type: "department", required: true },
+        { name: "office", label: "Room number" },
+        { name: "designation", label: "Designation" },
+        { name: "specialization", label: "Specialization" },
+        { name: "bio", label: "Bio", type: "textarea" },
+    ];
+
     return (
-        <main className="p-8 max-w-3xl">
-            <TeacherProfileHeader />
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <TeacherIdentityCard teacher={teacher} />
-                <TeacherProfileDetails teacher={teacher} />
-                <TeacherProfileBio bio={teacher.bio} />
-            </section>
-        </main>
+        <RoleProfileSection
+            profile={teacher}
+            title="Profile"
+            description="Your faculty account information."
+            roleLabel={teacher?.designation || "Faculty Mentor"}
+            avatarVariant="purple"
+            modalTitle="Update teacher profile"
+            displayFields={displayFields}
+            editableFields={editableFields}
+            onSaveProfile={onUpdateProfile}
+        />
     );
 }

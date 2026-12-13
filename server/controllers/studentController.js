@@ -3,39 +3,71 @@ import { Appointment } from "../models/Appointment.js";
 import { Notification } from "../models/Notification.js";
 import { Task } from "../models/Task.js";
 
+const DEMO_USER_FILTER = { $or: [{ isDemo: true }, { username: /^demo-/ }] };
+const REAL_USER_FILTER = { isDemo: { $ne: true }, username: { $not: /^demo-/ } };
+
+function isDemoAccount(user) {
+  return Boolean(user?.isDemo || user?.username?.startsWith("demo-"));
+}
+
 // GET /api/student/dashboard
 export async function getStudentDashboard(req, res) {
   try {
     const user = req.user;
+    const isDemo = isDemoAccount(user);
+    const scopeFilter = isDemo ? DEMO_USER_FILTER : REAL_USER_FILTER;
+
     const [appointments, tasks, mentor, counsellors] = await Promise.all([
       Appointment.find({ studentId: user._id }).sort({ createdAt: -1 }).lean(),
       Task.find({ studentId: user._id })
         .sort({ completed: 1, dueDate: 1 })
         .lean(),
-      user.mentorId
-        ? User.findById(user.mentorId)
+      isDemo
+        ? User.findOne({ role: "teacher", ...DEMO_USER_FILTER })
           .select("fullName email designation office")
           .lean()
-        : User.findOne({
-          role: "teacher",
-          fullName: user.mentor,
-          department: user.department,
-        })
-          .select("fullName email designation office")
-          .lean(),
+        : user.mentorId
+          ? User.findOne({ _id: user.mentorId, ...REAL_USER_FILTER })
+            .select("fullName email designation office")
+            .lean()
+          : User.findOne({
+            role: "teacher",
+            ...REAL_USER_FILTER,
+            fullName: user.mentor,
+            department: user.department,
+          })
+            .select("fullName email designation office")
+            .lean(),
       User.find({
         role: { $in: ["teacher", "hod"] },
-        ...(user.department ? { department: user.department } : {}),
+        ...scopeFilter,
+        ...(!isDemo && user.department ? { department: user.department } : {}),
       })
         .select("fullName role department designation")
         .sort({ fullName: 1 })
         .lean(),
     ]);
 
+    const allowedCounsellorNames = new Set(counsellors.map((c) => c.fullName));
+    const filteredAppointments = isDemo
+      ? appointments.filter((appointment) =>
+        allowedCounsellorNames.has(appointment.counsellorName)
+      )
+      : appointments;
+    const filteredTasks = isDemo
+      ? tasks.filter(
+        (task) => !task.assignedBy || allowedCounsellorNames.has(task.assignedBy)
+      )
+      : tasks;
+
     const notifications = await Notification.find({ userId: user._id })
       .sort({ createdAt: -1 })
       .limit(25)
       .lean();
+
+    const completedCount = filteredAppointments.filter(
+      (appointment) => appointment.status === "Completed"
+    ).length;
 
     return res.json({
       success: true,
@@ -51,11 +83,12 @@ export async function getStudentDashboard(req, res) {
         emergencyContact: user.emergencyContact || "",
         preferredMode: user.preferredMode || "",
         bio: user.bio || "",
-        mentor: mentor?.fullName || user.mentor || "",
+        mentor: mentor?.fullName || (isDemo ? "Demo Teacher" : user.mentor || ""),
         mentorEmail: mentor?.email || "",
         mentorRole: mentor?.designation || "",
         mentorOffice: mentor?.office || "",
         role: user.role,
+        isDemo,
       },
       counsellors: counsellors.map((counsellor) => ({
         id: counsellor._id,
@@ -64,8 +97,8 @@ export async function getStudentDashboard(req, res) {
         department: counsellor.department || "",
         designation: counsellor.designation || "",
       })),
-      appointments,
-      tasks,
+      appointments: filteredAppointments,
+      tasks: filteredTasks,
       notifications: notifications.map((notification) => ({
         id: notification._id,
         title: notification.title,
@@ -79,18 +112,23 @@ export async function getStudentDashboard(req, res) {
       performance: {
         cgpa: user.gpa ?? null,
         attendance: user.attendance ?? null,
-        totalSessionsCompleted: appointments.filter(
-          (appointment) => appointment.status === "Completed"
-        ).length,
-        gpaGrowth: "",
+        totalSessionsCompleted: completedCount,
+        gpaGrowth: isDemo ? "+0.3 vs last semester" : "",
         attendanceStatus:
           user.attendance == null
             ? ""
             : user.attendance >= 85
               ? "Above 85% requirement"
               : "Below 85% requirement",
-        semesterTrend: [],
-        recentHistory: appointments
+        semesterTrend: isDemo
+          ? [
+            { semester: "Sem 1", gpa: 7.8 },
+            { semester: "Sem 2", gpa: 8.0 },
+            { semester: "Sem 3", gpa: 8.1 },
+            { semester: "Sem 4", gpa: user.gpa ?? 8.4 },
+          ]
+          : [],
+        recentHistory: filteredAppointments
           .filter((appointment) => appointment.status === "Completed")
           .map((appointment) => ({
             id: appointment._id,
@@ -189,6 +227,7 @@ export async function createAppointment(req, res) {
         message: "Select a valid counselling type.",
       });
     }
+    const isDemo = isDemoAccount(user);
     const selectedCounsellor =
       typeof counsellorName === "string" && counsellorName.trim()
         ? counsellorName.trim()
@@ -197,7 +236,8 @@ export async function createAppointment(req, res) {
       ? await User.findOne({
         fullName: selectedCounsellor,
         role: { $in: ["teacher", "hod"] },
-        ...(user.department ? { department: user.department } : {}),
+        ...(isDemo ? DEMO_USER_FILTER : REAL_USER_FILTER),
+        ...(!isDemo && user.department ? { department: user.department } : {}),
       }).select("_id")
       : null;
     if (!counsellor) {
@@ -261,12 +301,18 @@ export async function toggleTask(req, res) {
     task.completed = !task.completed;
     await task.save();
 
+    const isDemo = isDemoAccount(req.user);
     const teacher = await User.findOne({
       role: "teacher",
-      $or: [
-        { _id: req.user.mentorId },
-        { fullName: req.user.mentor, department: req.user.department, mentorId: null },
-      ],
+      ...(isDemo ? DEMO_USER_FILTER : REAL_USER_FILTER),
+      ...(!isDemo
+        ? {
+            $or: [
+              { _id: req.user.mentorId },
+              { fullName: req.user.mentor, department: req.user.department, mentorId: null },
+            ],
+          }
+        : {}),
     }).select("_id fullName");
 
     if (teacher) {

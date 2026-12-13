@@ -38,18 +38,15 @@ export default function Login() {
     const login = useLogin();
 
     const handleRoleSelect = (roleValue) => {
-        const selectedRole = roles.find((role) => role.value === roleValue);
         login.setSelectedRole(roleValue);
+        login.setUsername("");
+        login.setPassword("");
         login.setError("");
-
-        if (selectedRole?.demoUser) {
-            login.setUsername(selectedRole.demoUser);
-            login.setPassword("password123");
-        } else {
-            login.setUsername("");
-            login.setPassword("");
-        }
     };
+
+    const demoRoles = roles.filter((role) => role.demoUser);
+    const activeDemoRole =
+        demoRoles.find((role) => role.demoUser === login.username)?.value || "";
 
     return (
         <AuthLayout heroPanel={<LoginHeroPanel />}>
@@ -61,8 +58,8 @@ export default function Login() {
                 onSelectRole={handleRoleSelect}
             />
             <DemoFillBar
-                roles={roles.filter((role) => role.demoUser)}
-                selectedRole={login.selectedRole}
+                roles={demoRoles}
+                activeDemoRole={activeDemoRole}
                 onQuickFill={login.handleQuickFill}
             />
             <LoginForm

@@ -70,7 +70,7 @@ function StudentDashboardContent() {
         profileEdit,
         setProfileEdit,
         profileSaveMsg,
-        handleSaveProfile,
+        saveProfile,
     } = profileState;
     const { tasks, setTasks, handleToggleTask } = taskState;
     const {
@@ -260,7 +260,14 @@ function StudentDashboardContent() {
                 profile={profile}
                 profileEdit={profileEdit}
                 setProfileEdit={setProfileEdit}
-                onSaveProfile={handleSaveProfile}
+                onSaveProfile={async (updates) => {
+                    const departmentChanged =
+                        updates.department !== profile?.department;
+                    await saveProfile(updates);
+                    if (departmentChanged) {
+                        setReloadKey((current) => current + 1);
+                    }
+                }}
                 profileSaveMsg={profileSaveMsg}
                 appointments={appointments}
                 statusFilter={statusFilter}

@@ -1,6 +1,6 @@
 export default function DemoFillBar({
     roles,
-    selectedRole,
+    activeDemoRole,
     onQuickFill,
 }) {
     return (
@@ -14,7 +14,7 @@ export default function DemoFillBar({
                     type="button"
                     onClick={() => onQuickFill(r)}
                     className={`rounded px-1.5 py-0.5 text-[11px] font-medium transition ${
-                        selectedRole === r.value
+                        activeDemoRole === r.value
                             ? "bg-blue-600 text-white"
                             : "bg-white text-slate-700 hover:bg-slate-200 border border-slate-200"
                     }`}

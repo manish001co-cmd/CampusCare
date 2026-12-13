@@ -24,6 +24,7 @@ function serializeUser(user) {
     username: user.username,
     fullName: user.fullName,
     role: user.role,
+    isDemo: Boolean(user.isDemo || user.username?.startsWith("demo-")),
     email: user.email || "",
     department: user.department || "",
     identifier: user.identifier || "",
@@ -274,6 +275,13 @@ export async function updateMyProfile(req, res) {
       });
     }
 
+    if (updates.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updates.email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid email address.",
+      });
+    }
+
     const previousFullName = req.user.fullName;
 
     const updatedUser = await User.findByIdAndUpdate(
@@ -282,15 +290,19 @@ export async function updateMyProfile(req, res) {
       { new: true, runValidators: true }
     );
 
-    // If teacher updated their full name, sync it across mentor fields
+    // If teacher updated their full name, sync it across mentor fields within the same demo/real scope
     if (
       updatedUser.role === "teacher" &&
       updates.fullName &&
       updates.fullName !== previousFullName
     ) {
+      const demoScope =
+        updatedUser.isDemo || updatedUser.username?.startsWith("demo-")
+          ? { $or: [{ isDemo: true }, { username: /^demo-/ }] }
+          : { isDemo: { $ne: true }, username: { $not: /^demo-/ } };
       await Promise.all([
         User.updateMany(
-          { mentor: previousFullName },
+          { mentor: previousFullName, ...demoScope },
           { $set: { mentor: updates.fullName } }
         ),
         Appointment.updateMany(

@@ -1,14 +1,12 @@
-import { Fragment, useMemo, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
     Activity,
-    Building2,
     Check,
     CircleAlert,
     Eye,
     EyeOff,
     GraduationCap,
-    LogOut,
     Pencil,
     Plus,
     RefreshCw,
@@ -21,9 +19,14 @@ import {
 } from "lucide-react";
 import Avatar from "../components/atoms/Avatar";
 import UserProfileMenu from "../components/organisms/shared/UserProfileMenu";
+import departmentOptions from "../constants/departments";
 import useAdminDashboard from "../hooks/useAdminDashboard";
 
 const sections = ["Overview", "Accounts"];
+const sectionSlugs = {
+    Overview: "overview",
+    Accounts: "accounts",
+};
 const accountRoles = ["student", "teacher", "hod", "admin"];
 
 function getStoredUser() {
@@ -44,6 +47,11 @@ export default function AdminDashboard() {
 
 function AdminDashboardContent({ user }) {
     const navigate = useNavigate();
+    const location = useLocation();
+    const section = location.pathname.split("/").filter(Boolean)[2];
+    const activeSection =
+        Object.entries(sectionSlugs).find(([, slug]) => slug === section)?.[0] ||
+        "Overview";
     const {
         dashboard,
         isLoading,
@@ -54,7 +62,6 @@ function AdminDashboardContent({ user }) {
         deleteAccount,
     } =
         useAdminDashboard();
-    const [activeSection, setActiveSection] = useState("Overview");
     const [search, setSearch] = useState("");
     const [roleFilter, setRoleFilter] = useState("all");
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -77,6 +84,12 @@ function AdminDashboardContent({ user }) {
         specialization: "",
     });
 
+    useEffect(() => {
+        if (!section || !Object.values(sectionSlugs).includes(section)) {
+            navigate("/dashboard/admin/overview", { replace: true });
+        }
+    }, [location.pathname, navigate, section]);
+
     const demoAccounts = useMemo(() => {
         const query = search.trim().toLowerCase();
         return [
@@ -86,7 +99,7 @@ function AdminDashboardContent({ user }) {
                 role: "student",
                 fullName: "Demo Student",
                 email: "demo.student@campuscare.edu",
-                department: "Computer Science & Engineering",
+                department: "Demo Department",
                 identifier: "CSE-2026-DEMO",
                 phone: "+91 90000 00001",
                 bio: "Demo-only student workflow preview for role structure and counselling flow.",
@@ -98,7 +111,7 @@ function AdminDashboardContent({ user }) {
                 role: "teacher",
                 fullName: "Demo Teacher",
                 email: "demo.teacher@campuscare.edu",
-                department: "Computer Science & Engineering",
+                department: "Demo Department",
                 identifier: "CSE-DEMO-TEACHER",
                 phone: "+91 90000 00002",
                 designation: "Demo Faculty",
@@ -113,7 +126,7 @@ function AdminDashboardContent({ user }) {
                 role: "hod",
                 fullName: "Demo HOD",
                 email: "demo.hod@campuscare.edu",
-                department: "Computer Science & Engineering",
+                department: "Demo Department",
                 identifier: "HOD-CSE-DEMO",
                 phone: "+91 90000 00003",
                 designation: "Demo Department Head",
@@ -161,15 +174,6 @@ function AdminDashboardContent({ user }) {
         return filteredByText.filter((account) => account.role === roleFilter);
     }, [dashboard?.users, roleFilter, search]);
 
-    const visibleDepartments = useMemo(() => {
-        const departments = dashboard?.departments || [];
-        const query = search.trim().toLowerCase();
-        if (!query) return departments;
-        return departments.filter((department) =>
-            department.name.toLowerCase().includes(query)
-        );
-    }, [dashboard?.departments, search]);
-
     const logout = () => {
         localStorage.removeItem("campuscare_token");
         localStorage.removeItem("campuscare_user");
@@ -177,7 +181,7 @@ function AdminDashboardContent({ user }) {
     };
 
     const selectSection = (section) => {
-        setActiveSection(section);
+        navigate(`/dashboard/admin/${sectionSlugs[section]}`);
         setSearch("");
         setActionMessage("");
         setActionError("");
@@ -326,7 +330,7 @@ function AdminDashboardContent({ user }) {
                 </p>
                 <nav className="space-y-1">
                     {sections.map((section, index) => {
-                        const icons = [Activity, Users, Building2];
+                        const icons = [Activity, Users];
                         const Icon = icons[index];
                         return (
                             <button
@@ -378,6 +382,8 @@ function AdminDashboardContent({ user }) {
                                 user={dashboard?.profile || user}
                                 onLogout={logout}
                                 accent="indigo"
+                                hideProfileSettings
+                                showAdminLabel
                             />
                         </div>
                     </div>
@@ -499,18 +505,54 @@ function AdminDashboardContent({ user }) {
                                                 {accountRoles.map((role) => <option key={role} value={role}>{role === "hod" ? "HOD" : role[0].toUpperCase() + role.slice(1)}</option>)}
                                             </select>
                                         </label>
-                                        <FormField label="Department" name="department" value={form.department} onChange={updateForm} list="admin-department-options" required />
-                                        <datalist id="admin-department-options">
-                                            {(dashboard?.departments || []).map((department) => <option key={department.name} value={department.name} />)}
-                                        </datalist>
-                                        <FormField label="Identifier (optional)" name="identifier" value={form.identifier} onChange={updateForm} />
+                                        <label className="block">
+                                            <span className="mb-1.5 block text-xs font-semibold text-slate-600">Department</span>
+                                            <select
+                                                name="department"
+                                                value={form.department}
+                                                onChange={updateForm}
+                                                required
+                                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
+                                            >
+                                                <option value="" disabled>Select department</option>
+                                                {departmentOptions.map((department) => (
+                                                    <option key={department} value={department}>{department}</option>
+                                                ))}
+                                            </select>
+                                        </label>
+                                        {["teacher", "hod"].includes(form.role) && (
+                                            <FormField
+                                                label="Mobile number"
+                                                name="phone"
+                                                type="tel"
+                                                value={form.phone}
+                                                onChange={updateForm}
+                                            />
+                                        )}
+                                        {form.role === "hod" && (
+                                            <FormField
+                                                label="Room number"
+                                                name="office"
+                                                value={form.office}
+                                                onChange={updateForm}
+                                            />
+                                        )}
                                         {form.role === "teacher" && (
                                             <>
-                                                <FormField label="Phone" name="phone" value={form.phone} onChange={updateForm} />
-                                                <FormField label="Designation" name="designation" value={form.designation} onChange={updateForm} />
                                                 <FormField label="Office" name="office" value={form.office} onChange={updateForm} />
-                                                <FormField label="Specialization" name="specialization" value={form.specialization} onChange={updateForm} />
-                                                <FormField label="Bio" name="bio" value={form.bio} onChange={updateForm} />
+                                                <label className="block">
+                                                    <span className="mb-1.5 block text-xs font-semibold text-slate-600">Designation</span>
+                                                    <select
+                                                        name="designation"
+                                                        value={form.designation}
+                                                        onChange={updateForm}
+                                                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-indigo-500"
+                                                    >
+                                                        <option value="">Select designation</option>
+                                                        <option value="Assistant Professor">Assistant Professor</option>
+                                                        <option value="Professor">Professor</option>
+                                                    </select>
+                                                </label>
                                             </>
                                         )}
                                     </div>
@@ -676,12 +718,6 @@ function AccountTable({
         }
     };
 
-    const numberedUsers = users.reduce((accumulator, account) => {
-        const existingCount = accumulator.filter((item) => item.role === account.role).length;
-        accumulator.push({ ...account, serial: String(existingCount + 1).padStart(2, "0") });
-        return accumulator;
-    }, []);
-
     return (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="overflow-x-auto">
@@ -692,7 +728,6 @@ function AccountTable({
                             <th className="px-5 py-3 font-semibold">Account</th>
                             <th className="px-5 py-3 font-semibold">Role</th>
                             <th className="px-5 py-3 font-semibold">Department</th>
-                            <th className="px-5 py-3 font-semibold">Identifier</th>
                             <th className="px-5 py-3 font-semibold">Email</th>
                             <th className="px-5 py-3 font-semibold">Actions</th>
                         </tr>
@@ -725,7 +760,6 @@ function AccountTable({
                                             </span>
                                         </td>
                                         <td className="px-5 py-4 text-slate-600">{account.department || "—"}</td>
-                                        <td className="px-5 py-4 text-slate-600">{account.identifier || "—"}</td>
                                         <td className="px-5 py-4 text-slate-600">{account.email || "—"}</td>
                                         <td className="px-5 py-4">
                                             <div className="flex items-center gap-2">
@@ -844,7 +878,7 @@ function AccountTable({
                                                     </label>
                                                     <label className="text-xs font-semibold text-slate-600">
                                                         Department
-                                                        <input
+                                                        <select
                                                             required
                                                             value={editForm.department}
                                                             onChange={(event) =>
@@ -854,60 +888,51 @@ function AccountTable({
                                                                 }))
                                                             }
                                                             className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800"
-                                                        />
+                                                        >
+                                                            {!departmentOptions.includes(editForm.department) &&
+                                                                editForm.department && (
+                                                                    <option value={editForm.department}>
+                                                                        {editForm.department}
+                                                                    </option>
+                                                                )}
+                                                            {departmentOptions.map((department) => (
+                                                                <option key={department} value={department}>
+                                                                    {department}
+                                                                </option>
+                                                            ))}
+                                                        </select>
                                                     </label>
-                                                    <label className="text-xs font-semibold text-slate-600">
-                                                        Identifier
-                                                        <input
-                                                            value={editForm.identifier}
-                                                            onChange={(event) =>
-                                                                setEditForm((current) => ({
-                                                                    ...current,
-                                                                    identifier: event.target.value,
-                                                                }))
-                                                            }
-                                                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800"
-                                                        />
-                                                    </label>
-                                                    <label className="text-xs font-semibold text-slate-600">
-                                                        Phone
-                                                        <input
-                                                            value={editForm.phone}
-                                                            onChange={(event) =>
-                                                                setEditForm((current) => ({
-                                                                    ...current,
-                                                                    phone: event.target.value,
-                                                                }))
-                                                            }
-                                                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800"
-                                                        />
-                                                    </label>
-                                                    <label className="text-xs font-semibold text-slate-600">
-                                                        Designation
-                                                        <input
-                                                            value={editForm.designation}
-                                                            onChange={(event) =>
-                                                                setEditForm((current) => ({
-                                                                    ...current,
-                                                                    designation: event.target.value,
-                                                                }))
-                                                            }
-                                                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800"
-                                                        />
-                                                    </label>
-                                                    <label className="text-xs font-semibold text-slate-600 xl:col-span-2">
-                                                        Bio
-                                                        <input
-                                                            value={editForm.bio}
-                                                            onChange={(event) =>
-                                                                setEditForm((current) => ({
-                                                                    ...current,
-                                                                    bio: event.target.value,
-                                                                }))
-                                                            }
-                                                            className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800"
-                                                        />
-                                                    </label>
+                                                    {["teacher", "hod"].includes(account.role) && (
+                                                        <label className="text-xs font-semibold text-slate-600">
+                                                            Mobile number
+                                                            <input
+                                                                type="tel"
+                                                                value={editForm.phone}
+                                                                onChange={(event) =>
+                                                                    setEditForm((current) => ({
+                                                                        ...current,
+                                                                        phone: event.target.value,
+                                                                    }))
+                                                                }
+                                                                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800"
+                                                            />
+                                                        </label>
+                                                    )}
+                                                    {account.role === "hod" && (
+                                                        <label className="text-xs font-semibold text-slate-600">
+                                                            Room number
+                                                            <input
+                                                                value={editForm.office}
+                                                                onChange={(event) =>
+                                                                    setEditForm((current) => ({
+                                                                        ...current,
+                                                                        office: event.target.value,
+                                                                    }))
+                                                                }
+                                                                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800"
+                                                            />
+                                                        </label>
+                                                    )}
                                                     <div className="flex items-center gap-2 sm:col-span-2 xl:col-span-4">
                                                         <button
                                                             type="button"
@@ -940,45 +965,6 @@ function AccountTable({
                                 </Fragment>
                             );
                         })}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    );
-}
-
-function DepartmentTable({ departments }) {
-    if (!departments.length) return <EmptyState>No department accounts found.</EmptyState>;
-    return (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="overflow-x-auto">
-                <table className="w-full min-w-162.5 text-left text-sm">
-                    <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                        <tr>
-                            <th className="px-5 py-3 font-semibold">Department</th>
-                            <th className="px-5 py-3 font-semibold">Students</th>
-                            <th className="px-5 py-3 font-semibold">Faculty</th>
-                            <th className="px-5 py-3 font-semibold">HODs</th>
-                            <th className="px-5 py-3 font-semibold">Coverage</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                        {departments.map((department) => (
-                            <tr key={department.name}>
-                                <td className="px-5 py-4 font-semibold text-slate-800">{department.name}</td>
-                                <td className="px-5 py-4">{department.students}</td>
-                                <td className="px-5 py-4">{department.faculty}</td>
-                                <td className="px-5 py-4">{department.hods}</td>
-                                <td className="px-5 py-4">
-                                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${department.hods > 0
-                                        ? "bg-emerald-50 text-emerald-700"
-                                        : "bg-amber-50 text-amber-800"
-                                        }`}>
-                                        {department.hods > 0 ? "HOD assigned" : "No HOD"}
-                                    </span>
-                                </td>
-                            </tr>
-                        ))}
                     </tbody>
                 </table>
             </div>

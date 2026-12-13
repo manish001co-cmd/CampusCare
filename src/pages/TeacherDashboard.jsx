@@ -124,6 +124,7 @@ function TeacherDashboardContent() {
                     return saved;
                 }}
                 onOpenAssign={dashboard.handleOpenAssign}
+                onUpdateProfile={dashboard.updateProfile}
             />
         </DashboardLayout>
     );

@@ -1,9 +1,9 @@
 import Avatar from "../atoms/Avatar";
 
 export default function TeacherProfilePill({
-    mentorName = "Demo Teacher One",
-    mentorRole = "Assigned Faculty Mentor · CSE",
-    mentorOffice = "Room 2B",
+    mentorName = "Demo Teacher",
+    mentorRole = "Assigned Faculty Mentor",
+    mentorOffice = "Campus Office",
     onBookClick,
 }) {
     return (

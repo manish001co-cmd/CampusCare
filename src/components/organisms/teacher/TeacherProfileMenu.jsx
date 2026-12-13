@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LogOut, User } from "lucide-react";
+import { ChevronDown, LogOut } from "lucide-react";
 import Avatar from "../../atoms/Avatar";
 
 export default function TeacherProfileMenu({ teacher, onLogout }) {
     const [isOpen, setIsOpen] = useState(false);
-    const [isModalOpen, setIsModalOpen] = useState(false);
     const menuRef = useRef(null);
 
     useEffect(() => {
@@ -16,11 +15,6 @@ export default function TeacherProfileMenu({ teacher, onLogout }) {
         document.addEventListener("mousedown", closeOnOutsideClick);
         return () => document.removeEventListener("mousedown", closeOnOutsideClick);
     }, []);
-
-    const handleOpenProfile = () => {
-        setIsOpen(false);
-        setIsModalOpen(true);
-    };
 
     return (
         <div className="relative" ref={menuRef}>
@@ -43,14 +37,16 @@ export default function TeacherProfileMenu({ teacher, onLogout }) {
             </button>
             {isOpen && (
                 <div className="absolute right-0 top-full z-50 mt-2 w-48 rounded-2xl border border-slate-200 bg-white py-1 shadow-xl">
-                    <button
-                        type="button"
-                        onClick={handleOpenProfile}
-                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-[12px] text-slate-700 hover:bg-slate-50"
-                    >
-                        <User size={13} />
-                        Profile
-                    </button>
+                    <div className="border-b border-slate-100 px-4 py-2.5 text-xs">
+                        <p className="text-slate-700">
+                            <span className="block font-semibold">Username:</span>
+                            <span className="mt-0.5 block">{teacher?.username || "username"}</span>
+                        </p>
+                        <p className="mt-1 truncate text-slate-700">
+                            <span className="block font-semibold">Email ID:</span>
+                            <span className="mt-0.5 block">{teacher?.email || "No email"}</span>
+                        </p>
+                    </div>
                     <div className="mt-1 border-t border-slate-100 pt-1">
                         <button
                             type="button"
@@ -64,12 +60,6 @@ export default function TeacherProfileMenu({ teacher, onLogout }) {
                 </div>
             )}
 
-            {isModalOpen && (
-                <ProfileModal
-                    teacher={teacher}
-                    onClose={() => setIsModalOpen(false)}
-                />
-            )}
         </div>
     );
 }

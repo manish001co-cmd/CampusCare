@@ -8,7 +8,7 @@ const ACCOUNT_ROLES = ["student", "teacher", "hod", "admin"];
 export async function getAdminDashboard(req, res) {
   try {
     const [users, appointmentCount, completedSessions] = await Promise.all([
-      User.find({ isDemo: { $ne: true } })
+      User.find({ isDemo: { $ne: true }, username: { $not: /^demo-/ } })
         .select(
           "username role fullName email department identifier phone bio designation office specialization createdAt"
         )
@@ -104,6 +104,7 @@ export async function createAccount(req, res) {
         message: "Select a valid account role.",
       });
     }
+
     if (username.trim().length < 3) {
       return res.status(400).json({
         success: false,
