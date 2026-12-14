@@ -7,6 +7,7 @@ import StudentDashboardSections from "../components/organisms/student/sections/S
 import useStudentProfile from "../hooks/student/useStudentProfile";
 import useStudentTasks from "../hooks/student/useStudentTasks";
 import useStudentAppointments from "../hooks/student/useStudentAppointments";
+import { apiUrl } from "../api";
 
 const studentSections = {
     Home: "home",
@@ -104,7 +105,7 @@ function StudentDashboardContent() {
             setIsLoading(true);
             setDashboardError("");
             try {
-                const response = await fetch("/api/student/dashboard", {
+                const response = await fetch(apiUrl("/api/student/dashboard"), {
                     headers: { Authorization: `Bearer ${token}` },
                 });
                 const body = await response.text();

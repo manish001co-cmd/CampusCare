@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { apiUrl } from "../api";
 
 async function readResponse(response) {
     const body = await response.text();
@@ -29,7 +30,7 @@ async function fetchDashboard() {
         throw new Error("Your session has expired. Please sign in again.");
     }
 
-    const response = await fetch("/api/hod/dashboard", {
+    const response = await fetch(apiUrl("/api/hod/dashboard"), {
         headers: { Authorization: `Bearer ${token}` },
     });
     return readResponse(response);
@@ -87,7 +88,7 @@ export default function useHodDashboard() {
         }
 
         const response = await fetch(
-            `/api/hod/students/${studentId}/mentor`,
+            apiUrl(`/api/hod/students/${studentId}/mentor`),
             {
                 method: "PATCH",
                 headers: {
@@ -119,7 +120,7 @@ export default function useHodDashboard() {
             throw new Error("Your session has expired. Please sign in again.");
         }
 
-        const response = await fetch("/api/hod/students/mentor", {
+        const response = await fetch(apiUrl("/api/hod/students/mentor"), {
             method: "PATCH",
             headers: {
                 "Content-Type": "application/json",
@@ -151,7 +152,7 @@ export default function useHodDashboard() {
             throw new Error("Your session has expired. Please sign in again.");
         }
 
-        const response = await fetch("/api/hod/profile", {
+        const response = await fetch(apiUrl("/api/hod/profile"), {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",

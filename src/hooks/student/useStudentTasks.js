@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiUrl } from "../../api";
 
 async function readResponse(response) {
     const body = await response.text();
@@ -31,7 +32,7 @@ export default function useStudentTasks() {
 
         try {
             const response = await fetch(
-                `/api/student/tasks/${encodeURIComponent(taskId)}/toggle`,
+                apiUrl(`/api/student/tasks/${encodeURIComponent(taskId)}/toggle`),
                 {
                     method: "PATCH",
                     headers: { Authorization: `Bearer ${token}` },

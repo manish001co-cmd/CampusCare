@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { apiUrl } from "../../api";
 
 function createInitialBookingForm(mentor) {
     return {
@@ -55,7 +56,7 @@ export default function useStudentAppointments(mentor) {
         }
 
         try {
-            const response = await fetch("/api/student/appointments", {
+            const response = await fetch(apiUrl("/api/student/appointments"), {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

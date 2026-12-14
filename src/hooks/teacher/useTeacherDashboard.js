@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { apiUrl } from "../../api";
 
 async function readResponse(response) {
     const body = await response.text();
@@ -43,7 +44,7 @@ export default function useTeacherDashboard() {
 
     const refresh = useCallback(async () => {
         setError("");
-        const response = await fetch("/api/teacher/dashboard", {
+        const response = await fetch(apiUrl("/api/teacher/dashboard"), {
             headers: { Authorization: `Bearer ${getToken()}` },
         });
         const data = await readResponse(response);
@@ -61,7 +62,7 @@ export default function useTeacherDashboard() {
             setIsLoading(true);
             setError("");
             try {
-                const response = await fetch("/api/teacher/dashboard", {
+                const response = await fetch(apiUrl("/api/teacher/dashboard"), {
                     headers: { Authorization: `Bearer ${getToken()}` },
                 });
                 const data = await readResponse(response);
@@ -93,7 +94,7 @@ export default function useTeacherDashboard() {
     const runMutation = async (url, method, body) => {
         setError("");
         try {
-            const response = await fetch(url, {
+            const response = await fetch(apiUrl(url), {
                 method,
                 headers: {
                     ...(body ? { "Content-Type": "application/json" } : {}),
@@ -149,7 +150,7 @@ export default function useTeacherDashboard() {
     };
 
     const updateProfile = async (updates) => {
-        const response = await fetch("/api/auth/profile", {
+        const response = await fetch(apiUrl("/api/auth/profile"), {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",

@@ -15,6 +15,7 @@ import {
     X,
 } from "lucide-react";
 import Avatar from "../../atoms/Avatar";
+import { apiUrl } from "../../../api";
 
 export default function UserProfileMenu({
     user,
@@ -214,7 +215,7 @@ function ProfileModal({ user, onClose, onProfileUpdated, roleLabel, accent }) {
         setIsSaving(true);
         try {
             const token = localStorage.getItem("campuscare_token");
-            const response = await fetch("/api/auth/profile", {
+            const response = await fetch(apiUrl("/api/auth/profile"), {
                 method: "PUT",
                 headers: {
                     "Content-Type": "application/json",

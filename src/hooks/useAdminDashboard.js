@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { apiUrl } from "../api";
 
 async function readApiResponse(response) {
     const body = await response.text();
@@ -21,7 +22,7 @@ async function requestDashboard() {
     const token = localStorage.getItem("campuscare_token");
     if (!token) throw new Error("Your session has expired. Please sign in again.");
 
-    const response = await fetch("/api/admin/dashboard", {
+    const response = await fetch(apiUrl("/api/admin/dashboard"), {
         headers: { Authorization: `Bearer ${token}` },
     });
     return readApiResponse(response);
@@ -75,7 +76,7 @@ export default function useAdminDashboard() {
         const token = localStorage.getItem("campuscare_token");
         if (!token) throw new Error("Your session has expired. Please sign in again.");
 
-        const response = await fetch("/api/admin/users", {
+        const response = await fetch(apiUrl("/api/admin/users"), {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -92,7 +93,7 @@ export default function useAdminDashboard() {
         const token = localStorage.getItem("campuscare_token");
         if (!token) throw new Error("Your session has expired. Please sign in again.");
 
-        const response = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+        const response = await fetch(apiUrl(`/api/admin/users/${encodeURIComponent(userId)}`), {
             method: "PATCH",
             headers: {
                 "Content-Type": "application/json",
@@ -109,7 +110,7 @@ export default function useAdminDashboard() {
         const token = localStorage.getItem("campuscare_token");
         if (!token) throw new Error("Your session has expired. Please sign in again.");
 
-        const response = await fetch(`/api/admin/users/${encodeURIComponent(userId)}`, {
+        const response = await fetch(apiUrl(`/api/admin/users/${encodeURIComponent(userId)}`), {
             method: "DELETE",
             headers: { Authorization: "Bearer " + token },
         });

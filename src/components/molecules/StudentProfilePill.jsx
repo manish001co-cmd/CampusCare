@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, LogOut } from "lucide-react";
 import Avatar from "../atoms/Avatar";
+import { apiUrl } from "../../api";
 
 export default function StudentProfilePill({
     fullName = "Manish Kumar",
@@ -102,7 +103,7 @@ function ProfileModal({ user, onClose }) {
         setIsSaving(true);
         try {
             const token = localStorage.getItem("campuscare_token");
-            const response = await fetch("/api/auth/profile", {
+            const response = await fetch(apiUrl("/api/auth/profile"), {
                 method: "PUT",
                 headers: {
                     "Content-Type": "application/json",

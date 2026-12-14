@@ -150,6 +150,15 @@ CLIENT_URL=http://localhost:5173
 
 > Do not commit your actual `.env` file to GitHub. It is already ignored by the repository.
 
+## Deploying with Vercel and Render
+
+Deploy the Vite frontend to Vercel and the Express backend to Render. Configure these environment variables:
+
+- **Vercel:** Set `VITE_API_URL` to the Render backend's base URL, for example `https://your-service.onrender.com` (do not append `/api`). Set it for each Vercel environment you use, then redeploy so the value is included in the frontend build.
+- **Render:** Set `MONGODB_URI` and `JWT_SECRET`, and set `CLIENT_URL` to the deployed Vercel site origin, for example `https://your-project.vercel.app`. Set the Render service's start command to `node server.js` with its root directory set to `server`.
+
+The backend health check is available at the Render service root (`/`). Local development can leave `VITE_API_URL` unset and continue using the Vite proxy to `http://localhost:5000`.
+
 ## Running the Project
 
 ### Start the backend

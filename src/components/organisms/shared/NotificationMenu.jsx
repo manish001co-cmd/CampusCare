@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import NotificationPanel from "./NotificationPanel";
+import { apiUrl } from "../../../api";
 
 async function getToken() {
     const token = localStorage.getItem("campuscare_token");
@@ -38,7 +39,7 @@ export default function NotificationMenu({
         if (!token) return;
 
         try {
-            const response = await fetch(`/api/notifications/${notificationId}/read`, {
+            const response = await fetch(apiUrl(`/api/notifications/${notificationId}/read`), {
                 method: "PATCH",
                 headers: {
                     Authorization: `Bearer ${token}`,
@@ -63,7 +64,7 @@ export default function NotificationMenu({
         if (!token) return;
 
         try {
-            const response = await fetch("/api/notifications/read-all", {
+            const response = await fetch(apiUrl("/api/notifications/read-all"), {
                 method: "PATCH",
                 headers: {
                     Authorization: `Bearer ${token}`,

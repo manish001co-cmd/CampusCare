@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiUrl } from "../api";
 
 export default function useLogin() {
     const navigate = useNavigate();
@@ -28,7 +29,7 @@ export default function useLogin() {
         setIsLoading(true);
 
         try {
-            const response = await fetch("/api/auth/login", {
+            const response = await fetch(apiUrl("/api/auth/login"), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -96,7 +97,7 @@ export default function useLogin() {
 
         setIsLoading(true);
         try {
-            const response = await fetch("/api/auth/register", {
+            const response = await fetch(apiUrl("/api/auth/register"), {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
