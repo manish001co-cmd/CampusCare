@@ -5,9 +5,17 @@ import NavItem from "../../molecules/NavItem";
 import Avatar from "../../atoms/Avatar";
 import teacherNavItems from "./teacherNavItems";
 
-export default function TeacherSidebar({ activeTab, setActiveTab, teacher }) {
+export default function TeacherSidebar({
+    activeTab,
+    setActiveTab,
+    teacher,
+    mobileOpen = false,
+    onCloseMobile,
+}) {
     return (
-        <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col justify-between border-r border-[#dceaf5] bg-[#eaf1fb] px-4 py-6">
+        <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col justify-between overflow-y-auto border-r border-[#dceaf5] bg-[#eaf1fb] px-4 py-6 transition-transform duration-300 lg:translate-x-0 ${
+            mobileOpen ? "translate-x-0" : "-translate-x-full"
+        }`}>
             <div>
                 {/* Branding */}
                 <div className="flex items-center gap-3 px-2">
@@ -32,7 +40,10 @@ export default function TeacherSidebar({ activeTab, setActiveTab, teacher }) {
                             label={item.label}
                             icon={item.icon}
                             isActive={activeTab === item.label}
-                            onClick={() => setActiveTab(item.label)}
+                            onClick={() => {
+                                setActiveTab(item.label);
+                                onCloseMobile?.();
+                            }}
                         />
                     ))}
                 </nav>

@@ -16,7 +16,7 @@ export default function TeacherPerformanceView({
     );
 
     return (
-        <main className="p-8 max-w-6xl">
+        <main className="max-w-6xl p-4 sm:p-8">
             <ClassPerformanceHeader studentCount={students.length} />
             <AttendanceWarningBanner students={atRiskStudents} />
             <ClassPerformanceStats students={students} stats={stats} />

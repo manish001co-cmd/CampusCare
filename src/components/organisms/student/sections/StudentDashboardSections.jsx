@@ -42,7 +42,7 @@ export default function StudentDashboardSections({
             {dashboardError && (
                 <div
                     role="alert"
-                    className="mx-8 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+                    className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:mx-8 sm:mt-6"
                 >
                     <span>{dashboardError}</span>
                     <button
@@ -55,7 +55,7 @@ export default function StudentDashboardSections({
                 </div>
             )}
             {activeTab === "Home" && (
-                <main className="p-8 max-w-6xl">
+                <main className="max-w-6xl p-4 sm:p-8">
                     <GreetingSection fullName={profile.fullName} />
                     <NeedToTalkSection onRequestCounselling={onOpenBooking} />
                     <StudentQuickStatsSection

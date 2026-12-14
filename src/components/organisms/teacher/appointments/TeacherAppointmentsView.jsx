@@ -7,7 +7,7 @@ export default function TeacherAppointmentsView({ requests, onAction }) {
     const handledRequests = requests.filter((request) => request.status !== "New");
 
     return (
-        <main className="p-8 max-w-5xl">
+        <main className="max-w-5xl p-4 sm:p-8">
             <AppointmentRequestsHeader pendingCount={pendingRequests.length} />
             <PendingRequestsSection
                 requests={pendingRequests}

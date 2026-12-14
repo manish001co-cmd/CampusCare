@@ -7,6 +7,7 @@ import {
     Eye,
     EyeOff,
     GraduationCap,
+    Menu,
     Pencil,
     Plus,
     RefreshCw,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import Avatar from "../components/atoms/Avatar";
 import UserProfileMenu from "../components/organisms/shared/UserProfileMenu";
+import SidebarMobileOverlay from "../components/organisms/navigation/SidebarMobileOverlay";
 import departmentOptions from "../constants/departments";
 import useAdminDashboard from "../hooks/useAdminDashboard";
 
@@ -62,6 +64,7 @@ function AdminDashboardContent({ user }) {
         deleteAccount,
     } =
         useAdminDashboard();
+    const [mobileOpen, setMobileOpen] = useState(false);
     const [search, setSearch] = useState("");
     const [roleFilter, setRoleFilter] = useState("all");
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -182,6 +185,7 @@ function AdminDashboardContent({ user }) {
 
     const selectSection = (section) => {
         navigate(`/dashboard/admin/${sectionSlugs[section]}`);
+        setMobileOpen(false);
         setSearch("");
         setActionMessage("");
         setActionError("");
@@ -315,7 +319,9 @@ function AdminDashboardContent({ user }) {
 
     return (
         <div className="min-h-screen bg-[#f7f8fc] text-slate-900">
-            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-indigo-100 bg-white px-4 py-6 lg:flex">
+            <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col overflow-y-auto border-r border-indigo-100 bg-white px-4 py-6 transition-transform duration-300 lg:translate-x-0 ${
+                mobileOpen ? "translate-x-0" : "-translate-x-full"
+            }`}>
                 <div className="flex items-center gap-3 px-2">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-800 text-white">
                         <ShieldCheck size={22} />
@@ -357,17 +363,27 @@ function AdminDashboardContent({ user }) {
                     </div>
                 </div>
             </aside>
+            {mobileOpen && <SidebarMobileOverlay onClose={() => setMobileOpen(false)} />}
 
-            <div className="lg:ml-64">
+            <div className="min-w-0 lg:ml-64">
                 <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-7">
                     <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setMobileOpen((open) => !open)}
+                                aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+                                aria-expanded={mobileOpen}
+                                className="shrink-0 rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+                            >
+                                {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+                            </button>
                             <ShieldCheck size={17} className="text-indigo-700" />
-                            <span className="text-sm font-semibold text-slate-700">
+                            <span className="truncate text-xs font-semibold text-slate-700 sm:text-sm">
                                 Institution-wide administration
                             </span>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex shrink-0 items-center gap-2">
                             <button
                                 type="button"
                                 onClick={refresh}
@@ -387,20 +403,6 @@ function AdminDashboardContent({ user }) {
                             />
                         </div>
                     </div>
-                    <nav className="mt-3 flex gap-1 overflow-x-auto lg:hidden">
-                        {sections.map((section) => (
-                            <button
-                                key={section}
-                                onClick={() => selectSection(section)}
-                                className={`shrink-0 rounded-lg px-3 py-2 text-xs font-semibold ${activeSection === section
-                                    ? "bg-indigo-50 text-indigo-800"
-                                    : "text-slate-500 hover:bg-slate-50"
-                                    }`}
-                            >
-                                {section}
-                            </button>
-                        ))}
-                    </nav>
                 </header>
 
                 <main className="mx-auto max-w-7xl p-4 sm:p-7">

@@ -16,7 +16,7 @@ export default function TeacherTasksView({
     const completedTasks = tasks.filter((task) => task.status === "Completed");
 
     return (
-        <main className="p-8 max-w-5xl">
+        <main className="max-w-5xl p-4 sm:p-8">
             <TaskManagementHeader
                 pendingCount={pendingTasks.length}
                 completedCount={completedTasks.length}

@@ -10,9 +10,13 @@ export default function StudentSidebar({
     setActiveTab,
     mentor,
     onBookClick,
+    mobileOpen = false,
+    onCloseMobile,
 }) {
     return (
-        <aside className="fixed inset-y-0 left-0 z-30 flex w-64 flex-col justify-between border-r border-[#d8ece0] bg-[#eaf5ef] px-4 py-6">
+        <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col justify-between overflow-y-auto border-r border-[#d8ece0] bg-[#eaf5ef] px-4 py-6 transition-transform duration-300 lg:translate-x-0 ${
+            mobileOpen ? "translate-x-0" : "-translate-x-full"
+        }`}>
             <div>
                 {/* Branding */}
                 <div className="flex items-center gap-3 px-2">
@@ -37,7 +41,10 @@ export default function StudentSidebar({
                             label={item.label}
                             icon={item.icon}
                             isActive={activeTab === item.label}
-                            onClick={() => setActiveTab(item.label)}
+                            onClick={() => {
+                                setActiveTab(item.label);
+                                onCloseMobile?.();
+                            }}
                         />
                     ))}
                 </nav>

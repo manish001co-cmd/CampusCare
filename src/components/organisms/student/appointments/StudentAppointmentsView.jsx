@@ -9,7 +9,7 @@ export default function StudentAppointmentsView({
     onRequestNew,
 }) {
     return (
-        <main className="p-8 max-w-5xl">
+        <main className="max-w-5xl p-4 sm:p-8">
             <AppointmentPageHeader onRequestNew={onRequestNew} />
             <AppointmentStatusTabs
                 activeStatus={statusFilter}

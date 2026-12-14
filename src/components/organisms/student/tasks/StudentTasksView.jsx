@@ -9,7 +9,7 @@ export default function StudentTasksView({ tasks = [], onToggleTask }) {
     );
 
     return (
-        <main className="p-8 max-w-4xl">
+        <main className="max-w-4xl p-4 sm:p-8">
             <StudentTasksHeader />
             <TaskCompletionProgress progressPercent={progressPercent} />
             <StudentTaskList tasks={tasks} onToggleTask={onToggleTask} />

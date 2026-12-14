@@ -18,7 +18,7 @@ export default function TeacherOverview({
     const newRequests = requests.filter((request) => request.status === "New");
 
     return (
-        <main className="p-8 max-w-6xl">
+        <main className="max-w-6xl p-4 sm:p-8">
             <TeacherGreeting teacher={teacher} />
             <MentoringDashboardBanner
                 stats={stats}
